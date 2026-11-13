@@ -186,10 +186,19 @@ export const IconPerda = (p: IconProps) => (
   </Base>
 );
 
+export const IconCarteira = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+    <path d="M16 11l2 2 3.5-3.5" />
+  </Base>
+);
+
 export const iconePorAba = {
   dashboard: IconDashboard,
   vendas: IconVenda,
   perdas: IconPerda,
+  carteira: IconCarteira,
   historico: IconHistorico,
   produtos: IconProduto,
   comercios: IconComercio,

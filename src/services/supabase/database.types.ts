@@ -21,6 +21,7 @@ export type Database = {
         Row: {
           ativo: boolean
           cnpj: string
+          data_cadastro: string | null
           id: string
           razao_social: string
           regiao: string
@@ -30,6 +31,7 @@ export type Database = {
         Insert: {
           ativo?: boolean
           cnpj: string
+          data_cadastro?: string | null
           id?: string
           razao_social: string
           regiao: string
@@ -39,6 +41,7 @@ export type Database = {
         Update: {
           ativo?: boolean
           cnpj?: string
+          data_cadastro?: string | null
           id?: string
           razao_social?: string
           regiao?: string
@@ -311,6 +314,51 @@ export type Database = {
           status?: Database["public"]["Enums"]["status_solicitacao"]
         }
         Relationships: []
+      }
+      tarefas: {
+        Row: {
+          anotacao: string | null
+          comercio_id: string
+          concluida_em: string
+          id: string
+          ref_compra: string | null
+          tipo: Database["public"]["Enums"]["tipo_alerta_carteira"]
+          vendedor_id: string
+        }
+        Insert: {
+          anotacao?: string | null
+          comercio_id: string
+          concluida_em?: string
+          id?: string
+          ref_compra?: string | null
+          tipo: Database["public"]["Enums"]["tipo_alerta_carteira"]
+          vendedor_id: string
+        }
+        Update: {
+          anotacao?: string | null
+          comercio_id?: string
+          concluida_em?: string
+          id?: string
+          ref_compra?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_alerta_carteira"]
+          vendedor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tarefas_comercio_id_fkey"
+            columns: ["comercio_id"]
+            isOneToOne: false
+            referencedRelation: "comercios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tarefas_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       usuarios: {
         Row: {
@@ -595,11 +643,13 @@ export type Database = {
         | "visitas"
         | "novos_clientes"
         | "ticket_medio"
+        | "prospeccao"
       modo_preco: "atacado" | "varejo"
       perfil: "admin" | "vendedor"
       periodicidade: "semanal" | "mensal" | "trimestral" | "personalizado"
       status_solicitacao: "pendente" | "aprovado" | "recusado"
       status_venda: "pago" | "pendente" | "vencido"
+      tipo_alerta_carteira: "inativo" | "atrasado" | "queda"
       tipo_meta: "geral" | "por_produto" | "por_vendedor"
     }
     CompositeTypes: {
@@ -734,12 +784,14 @@ export const Constants = {
         "visitas",
         "novos_clientes",
         "ticket_medio",
+        "prospeccao",
       ],
       modo_preco: ["atacado", "varejo"],
       perfil: ["admin", "vendedor"],
       periodicidade: ["semanal", "mensal", "trimestral", "personalizado"],
       status_solicitacao: ["pendente", "aprovado", "recusado"],
       status_venda: ["pago", "pendente", "vencido"],
+      tipo_alerta_carteira: ["inativo", "atrasado", "queda"],
       tipo_meta: ["geral", "por_produto", "por_vendedor"],
     },
   },

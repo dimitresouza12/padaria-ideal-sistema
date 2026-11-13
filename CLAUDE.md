@@ -83,6 +83,33 @@ senha provisória gerada na hora do cadastro, exibida uma única vez para o admi
 - **Relatórios**: exportação em CSV (client-side) de vendas, comissões e catálogo de
   produtos.
 
+## Carteira de clientes (aba Carteira, 2026-11-13)
+
+Aba para admin e vendedor (vendedor só vê a própria carteira). Toda a matemática é derivada
+em `src/lib/carteira.ts` — nada é gravado, exceto o "feito + anotação" das tarefas.
+Limiares combinados com o cliente (constantes no topo do arquivo):
+
+- **Avisos fixos mantidos**: 15 dias (atenção) e 45 (crítico), iguais para todos.
+- **Atrasado**: passou do ritmo próprio do cliente (média de dias entre compras, mínimo 3
+  compras). **Inativo**: 60+ dias sem comprar.
+- **Queda de volume**: últimos 30 dias vs média dos 3 períodos de 30 dias anteriores; alerta
+  a partir de 30%.
+- **Troca**: valor trocado (`perdas.valor_faturamento`) / valor vendido no mês — por valor,
+  porque vendas são em caixas e perdas em pacotes.
+- **Mix** por cliente: compra (últimos 60 dias) / parou / nunca levou. O sistema não sabe o
+  que foi oferecido, só o que foi vendido.
+- **Recuperação**: no mês, inativos (60+ dias no dia 1º, que já tinham comprado) que
+  voltaram a comprar / total de inativos no dia 1º.
+- **Tarefas**: o alerta é derivado; "marcar como feita" grava em `tarefas` com `ref_compra`
+  (última compra no momento). Se o cliente comprar, a referência muda e o alerta some sozinho.
+- **Prospecção**: meta nova (`metrica = 'prospeccao'`) por vendedor, ex.: 10 clientes novos no
+  mês; taxa = cadastrados no período / meta. Conta `comercios.data_cadastro`.
+
+**Banco**: migração `supabase/migrations/20261113_carteira.sql` aplicada em 2026-11-13 pelo SQL
+Editor do Supabase (tabela `tarefas`, `comercios.data_cadastro`, valor `prospeccao` no enum,
+policy de INSERT do vendedor em `comercios`). Os ids de `comercios`/`usuarios` são `text`, não
+uuid — por isso a migração lê o tipo real das colunas.
+
 ## Arquitetura frontend-first e migração futura
 
 ```

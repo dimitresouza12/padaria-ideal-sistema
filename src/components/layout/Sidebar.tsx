@@ -2,12 +2,14 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { abasDoPerfil, useUiStore } from '@/store/useUiStore';
 import { useDataStore } from '@/store/useDataStore';
 import { iconePorAba, IconSair } from '@/components/icons';
+import { useQtdAlertasCarteira } from '@/features/carteira/useAlertas';
 
 export function Sidebar() {
   const usuario = useAuthStore((s) => s.usuario);
   const logout = useAuthStore((s) => s.logout);
   const { abaAtiva, irPara, sidebarAberta, fecharSidebar } = useUiStore();
   const solicitacoes = useDataStore((s) => s.solicitacoes);
+  const alertasCarteira = useQtdAlertasCarteira();
 
   if (!usuario) return null;
   const abas = abasDoPerfil(usuario.perfil);
@@ -38,7 +40,7 @@ export function Sidebar() {
           {abas.map((aba) => {
             const Icone = iconePorAba[aba.id];
             const ativo = aba.id === abaAtiva;
-            const badge = aba.id === 'configuracoes' ? pendentesAcesso : 0;
+            const badge = aba.id === 'configuracoes' ? pendentesAcesso : aba.id === 'carteira' ? alertasCarteira : 0;
             return (
               <button
                 key={aba.id}

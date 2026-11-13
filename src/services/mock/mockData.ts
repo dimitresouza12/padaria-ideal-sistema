@@ -20,6 +20,7 @@ import type {
   MetaProduto,
   MetricaMeta,
   NovaPerdaInput,
+  NovaTarefaInput,
   NovaVendaInput,
   NovaVisitaInput,
   Perda,
@@ -27,6 +28,7 @@ import type {
   Produto,
   Sessao,
   SolicitacaoAcesso,
+  Tarefa,
   TipoMeta,
   Usuario,
   Venda,
@@ -271,6 +273,7 @@ interface DBShape {
   vendas: Venda[];
   perdas: Perda[];
   visitas: Visita[];
+  tarefas: Tarefa[];
   metas: Meta[];
   metasProdutos: MetaProduto[];
   solicitacoes: SolicitacaoAcesso[];
@@ -285,6 +288,7 @@ function seed(): DBShape {
     vendas: VENDA_SPECS.map(buildVenda),
     perdas: PERDA_SPECS.map(buildPerda),
     visitas: [],
+    tarefas: [],
     metas: structuredClone(METAS_SEED),
     metasProdutos: structuredClone(METAS_PRODUTO_SEED),
     solicitacoes: structuredClone(SOLICITACOES_SEED),
@@ -516,7 +520,7 @@ export const mockApi = {
     return delay([...db.comercios]);
   },
   async criarComercio(input: Omit<Comercio, 'id' | 'ativo'>): Promise<Comercio> {
-    const comercio: Comercio = { ...input, id: uid('c'), ativo: true };
+    const comercio: Comercio = { ...input, id: uid('c'), ativo: true, data_cadastro: input.data_cadastro ?? HOJE };
     db.comercios.push(comercio);
     persist();
     return delay(comercio);
@@ -738,6 +742,26 @@ export const mockApi = {
     db.perdas = db.perdas.filter((p) => p.id !== id);
     persist();
     return delay(undefined);
+  },
+
+  /* tarefas de carteira — só o "feito + anotação"; o alerta em si é derivado
+   * (src/lib/carteira.ts). */
+  async listarTarefas(): Promise<Tarefa[]> {
+    return delay([...db.tarefas].sort((a, b) => b.concluida_em.localeCompare(a.concluida_em)));
+  },
+  async concluirTarefa(input: NovaTarefaInput): Promise<Tarefa> {
+    const tarefa: Tarefa = {
+      id: uid('ta'),
+      comercio_id: input.comercio_id,
+      vendedor_id: input.vendedor_id,
+      tipo: input.tipo,
+      ref_compra: input.ref_compra,
+      anotacao: input.anotacao?.trim() || null,
+      concluida_em: new Date().toISOString(),
+    };
+    db.tarefas.push(tarefa);
+    persist();
+    return delay(tarefa);
   },
 
   /* visitas — "passei e não vendi", registrado à parte de venda/perda. A meta

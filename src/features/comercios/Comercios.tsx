@@ -9,7 +9,7 @@ import type { Comercio } from '@/types';
 
 // Bairros e distritos de Morada Nova (CE). O campo continua chamado `regiao`
 // no tipo/banco (Comercio.regiao) — só a lista de opções e o rótulo mudaram.
-const REGIOES = [
+export const REGIOES = [
   'Centro',
   'Girilândia',
   'Várzea',

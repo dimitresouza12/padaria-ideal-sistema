@@ -15,6 +15,7 @@ import type {
   MetaProduto,
   MetricaMeta,
   NovaPerdaInput,
+  NovaTarefaInput,
   NovaVendaInput,
   NovaVisitaInput,
   Perda,
@@ -22,6 +23,7 @@ import type {
   Produto,
   Sessao,
   SolicitacaoAcesso,
+  Tarefa,
   TipoMeta,
   Usuario,
   Venda,
@@ -572,6 +574,30 @@ export const supabaseApi = {
     const { error, count } = await supabase.from('perdas').delete({ count: 'exact' }).eq('id', id);
     if (error) throw new Error(error.message);
     if (!count) throw new Error('Perda não encontrada');
+  },
+
+  /* tarefas de carteira — só o "feito + anotação"; o alerta em si é derivado
+   * (src/lib/carteira.ts). A tabela `tarefas` vem da migração `carteira`: se ela
+   * ainda não existe no banco, a lista volta vazia em vez de derrubar o app. */
+  async listarTarefas(): Promise<Tarefa[]> {
+    const res = await supabase.from('tarefas').select('*').order('concluida_em', { ascending: false });
+    if (res.error) return [];
+    return res.data;
+  },
+  async concluirTarefa(input: NovaTarefaInput): Promise<Tarefa> {
+    return row(
+      await supabase
+        .from('tarefas')
+        .insert({
+          comercio_id: input.comercio_id,
+          vendedor_id: input.vendedor_id,
+          tipo: input.tipo,
+          ref_compra: input.ref_compra,
+          anotacao: input.anotacao?.trim() || null,
+        })
+        .select('*')
+        .single(),
+    );
   },
 
   /* visitas — "passei e não vendi", registrado à parte de venda/perda. A meta

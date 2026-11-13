@@ -5,12 +5,14 @@ import type {
   MetaProduto,
   MetricaMeta,
   NovaPerdaInput,
+  NovaTarefaInput,
   NovaVendaInput,
   NovaVisitaInput,
   Perda,
   Periodicidade,
   Produto,
   SolicitacaoAcesso,
+  Tarefa,
   TipoMeta,
   Usuario,
   Venda,
@@ -34,6 +36,7 @@ interface DataState {
   vendas: Venda[];
   perdas: Perda[];
   visitas: Visita[];
+  tarefas: Tarefa[];
   metas: Meta[];
   metasProdutosPorMeta: Record<string, MetaProduto[]>;
   solicitacoes: SolicitacaoAcesso[];
@@ -56,6 +59,8 @@ interface DataState {
 
   registrarVisita: (input: NovaVisitaInput) => Promise<Visita>;
   removerVisita: (id: string) => Promise<void>;
+
+  concluirTarefa: (input: NovaTarefaInput) => Promise<Tarefa>;
 
   criarMeta: (input: {
     nome: string;
@@ -99,23 +104,25 @@ export const useDataStore = create<DataState>((set, get) => ({
   vendas: [],
   perdas: [],
   visitas: [],
+  tarefas: [],
   metas: [],
   metasProdutosPorMeta: {},
   solicitacoes: [],
   carregado: false,
 
   carregarTudo: async () => {
-    const [usuarios, produtos, comercios, vendas, perdas, visitas, metas, solicitacoes] = await Promise.all([
+    const [usuarios, produtos, comercios, vendas, perdas, visitas, tarefas, metas, solicitacoes] = await Promise.all([
       api.listarUsuarios(),
       api.listarProdutos(),
       api.listarComercios(),
       api.listarVendas(),
       api.listarPerdas(),
       api.listarVisitas(),
+      api.listarTarefas(),
       api.listarMetas(),
       api.listarSolicitacoes(),
     ]);
-    set({ usuarios, produtos, comercios, vendas, perdas, visitas, metas, solicitacoes, carregado: true });
+    set({ usuarios, produtos, comercios, vendas, perdas, visitas, tarefas, metas, solicitacoes, carregado: true });
     // pré-carrega as metas por produto de todas as metas existentes
     await Promise.all(metas.map((m) => get().carregarMetasProdutos(m.id)));
   },
@@ -177,6 +184,12 @@ export const useDataStore = create<DataState>((set, get) => ({
   removerVisita: async (id) => {
     await api.removerVisita(id);
     set({ visitas: await api.listarVisitas() });
+  },
+
+  concluirTarefa: async (input) => {
+    const tarefa = await api.concluirTarefa(input);
+    set({ tarefas: await api.listarTarefas() });
+    return tarefa;
   },
 
   criarMeta: async (input) => {

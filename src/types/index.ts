@@ -50,6 +50,11 @@ export interface Comercio {
   /** Vendedor "dono" da carteira deste cliente — null quando ainda não atribuído. */
   vendedor_id: string | null;
   ativo: boolean;
+  /**
+   * Data (YYYY-MM-DD) em que o cliente foi cadastrado/prospectado — base da meta de
+   * Prospecção. Opcional: bancos ainda sem a coluna (migração `carteira`) não a devolvem.
+   */
+  data_cadastro?: string | null;
 }
 
 export interface Venda {
@@ -152,6 +157,38 @@ export interface NovaVisitaInput {
 }
 
 /**
+ * Tipos de alerta de carteira que viram tarefa para o vendedor (ver src/lib/carteira.ts):
+ *   'inativo'  -> 60+ dias sem comprar;
+ *   'atrasado' -> passou do ritmo do cliente ou dos 15/45 dias fixos;
+ *   'queda'    -> volume dos últimos 30 dias caiu 30%+ contra a média dos 3 meses anteriores.
+ */
+export type TipoAlertaCarteira = 'inativo' | 'atrasado' | 'queda';
+
+/**
+ * Tarefa de carteira CONCLUÍDA. O alerta em si é derivado (nunca gravado) — só o
+ * "feito + o que rolou" é persistido. `ref_compra` é a última compra do cliente no
+ * momento da conclusão: se ele comprar de novo, a referência muda e o alerta some
+ * sozinho; se voltar a ficar parado depois, vira um alerta novo.
+ */
+export interface Tarefa {
+  id: string;
+  comercio_id: string;
+  vendedor_id: string;
+  tipo: TipoAlertaCarteira;
+  ref_compra: string | null; // YYYY-MM-DD da última compra, ou null se nunca comprou
+  anotacao: string | null;
+  concluida_em: string; // ISO 8601
+}
+
+export interface NovaTarefaInput {
+  comercio_id: string;
+  vendedor_id: string;
+  tipo: TipoAlertaCarteira;
+  ref_compra: string | null;
+  anotacao?: string;
+}
+
+/**
  * Dimensão escolhida pelo gestor para compor uma Meta:
  *   'geral'        -> um valor único, definido diretamente.
  *   'por_produto'  -> a soma das metas individuais de `MetaProduto` (ver abaixo).
@@ -176,7 +213,7 @@ export type Periodicidade = 'semanal' | 'mensal' | 'trimestral' | 'personalizado
  * `dimensao` (geral/por_produto/por_vendedor) só se aplica a ela. As 3 métricas
  * novas nascem sempre atreladas a um vendedor (`vendedor_id` preenchido).
  */
-export type MetricaMeta = 'faturamento' | 'visitas' | 'novos_clientes' | 'ticket_medio';
+export type MetricaMeta = 'faturamento' | 'visitas' | 'novos_clientes' | 'ticket_medio' | 'prospeccao';
 
 export interface Meta {
   id: string;

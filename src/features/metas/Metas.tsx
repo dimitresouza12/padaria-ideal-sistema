@@ -12,6 +12,7 @@ import type { Comercio, Meta, MetaProduto, MetricaMeta, Perda, Periodicidade, Pr
 const fmtValorRotulo = (metrica: MetricaMeta): string =>
   metrica === 'ticket_medio' ? 'Ticket médio alvo (R$)'
     : metrica === 'visitas' ? 'Meta de visitas (nº)'
+    : metrica === 'prospeccao' ? 'Meta de prospecção (nº de clientes novos)'
     : 'Meta de novos clientes (nº)';
 
 export function Metas() {
@@ -115,7 +116,7 @@ function NovaMetaForm({ onFechar }: { onFechar: () => void }) {
         <div>
           <label className="field-label">Métrica</label>
           <select className="field" value={metrica} onChange={(e) => setMetrica(e.target.value as MetricaMeta)}>
-            {(['faturamento', 'visitas', 'novos_clientes', 'ticket_medio'] as const).map((m) => (
+            {(['faturamento', 'visitas', 'prospeccao', 'novos_clientes', 'ticket_medio'] as const).map((m) => (
               <option key={m} value={m}>{LABEL_METRICA[m]}</option>
             ))}
           </select>
@@ -176,6 +177,7 @@ function NovaMetaForm({ onFechar }: { onFechar: () => void }) {
           {metrica === 'faturamento' ? 'Meta de faturamento (R$)'
             : metrica === 'ticket_medio' ? 'Ticket médio alvo (R$)'
             : metrica === 'visitas' ? 'Meta de visitas (nº)'
+            : metrica === 'prospeccao' ? 'Meta de prospecção (nº de clientes novos)'
             : 'Meta de novos clientes (nº)'}
         </label>
         <input

@@ -58,6 +58,15 @@ export function progressoMeta(meta: Meta, ctx: ContextoMetas): ProgressoMeta {
         .reduce<string | null>((min, v) => (min === null || v.data_venda < min ? v.data_venda : min), null);
       return primeiraVenda !== null && naJanela(primeiraVenda);
     }).length;
+  } else if (meta.metrica === 'prospeccao') {
+    // Prospecção = clientes novos CADASTRADOS pelo vendedor na janela (não precisa ter
+    // comprado ainda). Taxa = atingido / meta, individual por vendedor.
+    atingido = ctx.comercios.filter(
+      (c) =>
+        !!c.data_cadastro &&
+        naJanela(c.data_cadastro) &&
+        (!meta.vendedor_id || c.vendedor_id === meta.vendedor_id),
+    ).length;
   }
 
   const pct = meta.valor_alvo ? (atingido / meta.valor_alvo) * 100 : 0;
@@ -67,7 +76,8 @@ export function progressoMeta(meta: Meta, ctx: ContextoMetas): ProgressoMeta {
 export const LABEL_METRICA: Record<Meta['metrica'], string> = {
   faturamento: 'Faturamento',
   visitas: 'Visitas',
-  novos_clientes: 'Novos clientes',
+  novos_clientes: 'Novos clientes (já compraram)',
+  prospeccao: 'Prospecção',
   ticket_medio: 'Ticket médio',
 };
 

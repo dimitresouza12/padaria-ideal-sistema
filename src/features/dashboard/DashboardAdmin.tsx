@@ -6,14 +6,23 @@ import { IconAlerta } from '@/components/icons';
 import { fmtBRLCompact, fmtData, fmtPct } from '@/lib/format';
 import { diasDesde, mesAnterior as mesAnteriorA, mesAtualISO, noPeriodo, rangeDoMes, rotuloMesAbrev, rotuloMesExtenso } from '@/lib/periodo';
 import { agruparVendasPorPedido } from '@/lib/pedidos';
+import {
+  alertasAbertos,
+  frequenciaMedia,
+  hojeISO,
+  situacoesDaCarteira,
+  taxaRecuperacao,
+  taxaTroca,
+} from '@/lib/carteira';
 import type { Venda } from '@/types';
 
 const totalNoPeriodo = (vendas: Venda[], anoMes: string): number =>
   vendas.filter((v) => noPeriodo(v.data_venda, rangeDoMes(anoMes))).reduce((a, v) => a + v.valor_total, 0);
 
 export function DashboardAdmin() {
-  const { vendas, comercios, usuarios, metas, perdas } = useDataStore();
+  const { vendas, comercios, usuarios, metas, perdas, tarefas } = useDataStore();
   const periodoMes = useUiStore((s) => s.periodoMes);
+  const irPara = useUiStore((s) => s.irPara);
   const periodo = useMemo(() => rangeDoMes(periodoMes), [periodoMes]);
 
   const metaPrincipal = metas.find((m) => m.principal) ?? null;
@@ -162,6 +171,19 @@ export function DashboardAdmin() {
     return { emRisco };
   }, [comercios, vendas]);
 
+  // Saúde da carteira: indicadores de relacionamento (ritmo, recuperação, queda, troca).
+  // Recuperação e troca seguem o mês do Header; o restante é relativo a hoje.
+  const carteiraInfo = useMemo(() => {
+    const situacoes = situacoesDaCarteira(comercios, vendas, hojeISO());
+    return {
+      freq: frequenciaMedia(situacoes),
+      recup: taxaRecuperacao(comercios, vendas, periodo),
+      troca: taxaTroca(vendas, perdas, periodo),
+      comQueda: situacoes.filter((s) => s.temQueda).length,
+      tarefasAbertas: alertasAbertos(situacoes, tarefas).length,
+    };
+  }, [comercios, vendas, perdas, tarefas, periodo]);
+
   const acimaMeta = m.metaPct >= 100;
   const subiu = m.deltaPct >= 0;
   // Sem meta principal cadastrada, valorAlvo/gap são 0/negativo e não têm
@@ -294,6 +316,49 @@ export function DashboardAdmin() {
           </div>
         </div>
       )}
+
+      <div>
+        <div className="flex items-center justify-between">
+          <SectionLabel>Saúde da carteira — {rotuloMesExtenso(periodoMes)}</SectionLabel>
+          <button
+            type="button"
+            onClick={() => irPara('carteira')}
+            className="mb-3 text-[11.5px] font-bold text-accent-dark transition hover:underline"
+          >
+            Ver carteira{carteiraInfo.tarefasAbertas > 0 ? ` (${carteiraInfo.tarefasAbertas} tarefa(s))` : ''}
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            rotulo="Frequência média de compra"
+            valor={carteiraInfo.freq.dias !== null ? `a cada ${carteiraInfo.freq.dias.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias` : '—'}
+            faixa="accent"
+            contexto={`${carteiraInfo.freq.clientes} cliente(s) com 3+ compras`}
+          />
+          <StatCard
+            rotulo="Recuperação de inativos"
+            valor={carteiraInfo.recup.pct !== null ? fmtPct(carteiraInfo.recup.pct) : '—'}
+            faixa={carteiraInfo.recup.pct !== null && carteiraInfo.recup.pct > 0 ? 'good' : 'accent'}
+            contexto={
+              carteiraInfo.recup.inativosNoInicio
+                ? `${carteiraInfo.recup.recuperados} de ${carteiraInfo.recup.inativosNoInicio} voltaram a comprar`
+                : 'Nenhum inativo no início do mês'
+            }
+          />
+          <StatCard
+            rotulo="Queda no volume"
+            valor={String(carteiraInfo.comQueda)}
+            faixa={carteiraInfo.comQueda ? 'bad' : 'good'}
+            contexto="Cliente(s) com queda de 30%+ nos últimos 30 dias"
+          />
+          <StatCard
+            rotulo="Taxa de troca"
+            valor={carteiraInfo.troca.pct !== null ? fmtPct(carteiraInfo.troca.pct) : '—'}
+            faixa={carteiraInfo.troca.pct !== null && carteiraInfo.troca.pct > 0 ? 'bad' : 'good'}
+            contexto={`${fmtBRLCompact(carteiraInfo.troca.trocado)} trocados de ${fmtBRLCompact(carteiraInfo.troca.vendido)} vendidos`}
+          />
+        </div>
+      </div>
 
       {recompra.emRisco.length > 0 && (
         <div>

@@ -7,11 +7,14 @@ import { fmtBRLCompact, fmtData, fmtPct, primeiroNome } from '@/lib/format';
 import { diasDesde, noPeriodo, rangeDoMes, rotuloMesExtenso } from '@/lib/periodo';
 import { progressoMeta, LABEL_METRICA, metricaEmReais } from '@/lib/metas';
 import { agruparVendasPorPedido } from '@/lib/pedidos';
+import { useQtdAlertasCarteira } from '@/features/carteira/useAlertas';
 
 export function DashboardVendedor() {
   const usuario = useAuthStore((s) => s.usuario)!;
   const { vendas, perdas, visitas, metas, comercios, produtos } = useDataStore();
   const periodoMes = useUiStore((s) => s.periodoMes);
+  const irPara = useUiStore((s) => s.irPara);
+  const tarefasAbertas = useQtdAlertasCarteira();
   const periodo = useMemo(() => rangeDoMes(periodoMes), [periodoMes]);
 
   // Sem esse filtro, o card de "vendas do mês" soma o histórico inteiro do
@@ -74,6 +77,21 @@ export function DashboardVendedor() {
         </div>
         <div className="mt-1 text-xs text-ink-muted">Desempenho individual — {rotuloMesExtenso(periodoMes)}</div>
       </Card>
+
+      {tarefasAbertas > 0 && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-warn px-5 py-3.5">
+          <div className="text-[13px] font-semibold">
+            Você tem {tarefasAbertas} tarefa(s) de carteira em aberto (clientes atrasados, inativos ou com queda de compra).
+          </div>
+          <button
+            type="button"
+            onClick={() => irPara('carteira')}
+            className="text-[12.5px] font-bold text-accent-dark transition hover:underline"
+          >
+            Ver tarefas
+          </button>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard rotulo="Vendas do mês" valor={fmtBRLCompact(faturamento)} faixa="accent" contexto={`${agruparVendasPorPedido(minhas).length} pedido(s) registrado(s)`} />

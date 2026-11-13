@@ -6,6 +6,7 @@ export type AbaId =
   | 'dashboard'
   | 'vendas'
   | 'perdas'
+  | 'carteira'
   | 'produtos'
   | 'comercios'
   | 'metas'
@@ -26,6 +27,7 @@ export const ABAS: AbaDef[] = [
   { id: 'dashboard', titulo: 'Dashboard', subtitulo: 'Visão consolidada da operação', perfis: ['admin', 'vendedor'] },
   { id: 'vendas', titulo: 'Vendas', subtitulo: 'Registrar e consultar vendas', perfis: ['admin', 'vendedor'] },
   { id: 'perdas', titulo: 'Perdas', subtitulo: 'Trocas de produto vencido por visita', perfis: ['admin', 'vendedor'] },
+  { id: 'carteira', titulo: 'Carteira', subtitulo: 'Alertas, tarefas e saúde dos clientes', perfis: ['admin', 'vendedor'] },
   { id: 'produtos', titulo: 'Produtos', subtitulo: 'Catálogo e precificação base', perfis: ['admin'] },
   { id: 'comercios', titulo: 'Clientes / Comércios', subtitulo: 'Cadastro de parceiros B2B', perfis: ['admin'] },
   { id: 'metas', titulo: 'Metas', subtitulo: 'Metas do período', perfis: ['admin'] },

@@ -8,6 +8,7 @@ import { DashboardAdmin } from '@/features/dashboard/DashboardAdmin';
 import { DashboardVendedor } from '@/features/dashboard/DashboardVendedor';
 import { Vendas } from '@/features/vendas/Vendas';
 import { Perdas } from '@/features/perdas/Perdas';
+import { Carteira } from '@/features/carteira/Carteira';
 import { Lembretes } from '@/features/vendas/Lembretes';
 import { Produtos } from '@/features/produtos/Produtos';
 import { Comercios } from '@/features/comercios/Comercios';
@@ -65,6 +66,8 @@ function renderAba(aba: AbaId, perfil: 'admin' | 'vendedor') {
       return <Vendas />;
     case 'perdas':
       return <Perdas />;
+    case 'carteira':
+      return <Carteira />;
     case 'produtos':
       return <Produtos />;
     case 'comercios':
