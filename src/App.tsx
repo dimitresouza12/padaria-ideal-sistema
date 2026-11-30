@@ -2,6 +2,8 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Toaster } from '@/components/Toaster';
+import { cobrancaConfigurada, codigoDoCaminho } from '@/features/cobranca/cobranca';
+import { PagarPublico } from '@/features/cobranca/PagarPublico';
 
 /**
  * Router SPA controlado por estado:
@@ -13,6 +15,10 @@ import { Toaster } from '@/components/Toaster';
 export default function App() {
   const autenticado = useAuthStore((s) => s.usuario !== null);
   const carregandoSessao = useAuthStore((s) => s.carregandoSessao);
+
+  // Link de pagamento enviado por WhatsApp: abre sem login. Só existe com a cobrança configurada.
+  const codigoPay = cobrancaConfigurada ? codigoDoCaminho(window.location.pathname) : null;
+  if (codigoPay) return <PagarPublico codigo={codigoPay} />;
 
   if (carregandoSessao) return null;
 

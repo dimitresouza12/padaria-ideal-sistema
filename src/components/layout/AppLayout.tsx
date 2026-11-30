@@ -16,6 +16,7 @@ import { Configuracoes } from '@/features/configuracoes/Configuracoes';
 import { Metas } from '@/features/metas/Metas';
 import { Comissoes } from '@/features/comissoes/Comissoes';
 import { Relatorios } from '@/features/relatorios/Relatorios';
+import { AvisoCobranca } from '@/features/cobranca/AvisoCobranca';
 
 export function AppLayout() {
   const usuario = useAuthStore((s) => s.usuario)!;
@@ -46,6 +47,8 @@ export function AppLayout() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header />
+        {/* Aviso da mensalidade: só o admin vê, nunca bloqueia. Inerte sem VITE_GESTOR_URL/VITE_COBRANCA_CHAVE. */}
+        {usuario.perfil === 'admin' && <AvisoCobranca />}
         <main className="mx-auto w-full max-w-[1240px] flex-1 overflow-y-auto px-4 py-6 lg:px-7">
           {!carregado ? (
             <div className="px-4 py-16 text-center text-sm text-ink-muted">Carregando dados da operação…</div>
