@@ -663,7 +663,7 @@ export const supabaseApi = {
   },
   async atualizarMeta(
     id: string,
-    input: Partial<Pick<Meta, 'nome' | 'data_inicio' | 'data_fim' | 'valor_alvo'>>,
+    input: Partial<Pick<Meta, 'nome' | 'periodicidade' | 'data_inicio' | 'data_fim' | 'valor_alvo'>>,
   ): Promise<Meta> {
     const patch: MetaUpdate = { ...input };
     if ('valor_alvo' in input) patch.dimensao = 'geral';
@@ -678,11 +678,19 @@ export const supabaseApi = {
     if (!meta) throw new Error('Meta não encontrada');
     const { error } = await supabase.from('metas').delete().eq('id', id);
     if (error) throw new Error(error.message);
-    // Se a removida era a principal, promove outra restante (a mais recente) —
-    // senão o Dashboard fica sem KPI de destaque sem nenhum aviso.
+    // Se a removida era a principal, promove outra meta DE FATURAMENTO (a mais recente) —
+    // senão o Dashboard fica sem KPI de destaque sem nenhum aviso. Só faturamento concorre:
+    // promover visitas/prospecção faria o "% vs Meta" medir contra uma meta que não é em R$.
+    // Sem nenhuma de faturamento restante, não promove nada.
     if (meta.principal) {
       const outra = maybe(
-        await supabase.from('metas').select('id').order('data_inicio', { ascending: false }).limit(1).maybeSingle(),
+        await supabase
+          .from('metas')
+          .select('id')
+          .eq('metrica', 'faturamento')
+          .order('data_inicio', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
       );
       if (outra) {
         const { error: promErr } = await supabase.from('metas').update({ principal: true }).eq('id', outra.id);

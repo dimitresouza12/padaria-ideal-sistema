@@ -71,6 +71,8 @@ interface DataState {
     vendedor_id?: string | null;
   }) => Promise<Meta>;
   atualizarMeta: (id: string, valor: number) => Promise<void>;
+  /** Edita nome e período de uma meta existente, sem mexer no valor nem na dimensão. */
+  atualizarDadosMeta: (id: string, dados: { nome: string; periodicidade: Periodicidade; data_inicio: string; data_fim: string }) => Promise<void>;
   removerMeta: (id: string) => Promise<void>;
   definirMetaPrincipal: (id: string) => Promise<void>;
   definirDimensaoMeta: (id: string, dimensao: TipoMeta) => Promise<void>;
@@ -200,6 +202,11 @@ export const useDataStore = create<DataState>((set, get) => ({
 
   atualizarMeta: async (id, valor) => {
     await api.atualizarMeta(id, { valor_alvo: valor });
+    set({ metas: await api.listarMetas() });
+  },
+
+  atualizarDadosMeta: async (id, dados) => {
+    await api.atualizarMeta(id, dados);
     set({ metas: await api.listarMetas() });
   },
 

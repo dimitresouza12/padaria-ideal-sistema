@@ -4,9 +4,8 @@ import { useToastStore } from '@/store/useToastStore';
 import { Card, Button, Modal, ConfirmModal, Tag, ProgressBar, SectionLabel, EmptyState } from '@/components/ui';
 import { IconEditar, IconLixeira } from '@/components/icons';
 import { fmtBRLCompact, fmtData, fmtPct } from '@/lib/format';
-import { rangeParaPeriodicidade, LABEL_PERIODICIDADE } from '@/lib/periodo';
+import { rangeParaPeriodicidade, hojeISO, LABEL_PERIODICIDADE } from '@/lib/periodo';
 import { progressoMeta, LABEL_METRICA, metricaEmReais } from '@/lib/metas';
-import { HOJE } from '@/services/mock/mockData';
 import type { Comercio, Meta, MetaProduto, MetricaMeta, Perda, Periodicidade, Produto, TipoMeta, Usuario, Venda, Visita } from '@/types';
 
 const fmtValorRotulo = (metrica: MetricaMeta): string =>
@@ -58,6 +57,131 @@ export function Metas() {
   );
 }
 
+/**
+ * Estado do período de uma meta: periodicidade + o início escolhido (dia para semanal, mês para
+ * mensal/trimestral, duas datas para personalizado) e a janela resultante. Compartilhado entre
+ * a criação e a edição de meta.
+ */
+function usePeriodoMeta(inicial?: Pick<Meta, 'periodicidade' | 'data_inicio' | 'data_fim'>) {
+  // "Hoje" real (não o HOJE fixo do mock) — padrão dos seletores quando não há período prévio.
+  const hoje = hojeISO();
+  const [periodicidade, setPeriodicidade] = useState<Periodicidade>(inicial?.periodicidade ?? 'semanal');
+  const [dataInicioManual, setDataInicioManual] = useState(inicial?.data_inicio ?? hoje);
+  const [dataFimManual, setDataFimManual] = useState(inicial?.data_fim ?? hoje);
+  // Início escolhido pelo gestor: um dia (semanal) ou um mês YYYY-MM (mensal/trimestral).
+  const [inicioDia, setInicioDia] = useState(inicial?.data_inicio ?? hoje);
+  const [inicioMes, setInicioMes] = useState((inicial?.data_inicio ?? hoje).slice(0, 7));
+
+  const personalizado = periodicidade === 'personalizado';
+  const ancora = periodicidade === 'semanal' ? inicioDia : `${inicioMes || hoje.slice(0, 7)}-01`;
+  const range = personalizado
+    ? { data_inicio: dataInicioManual, data_fim: dataFimManual }
+    : rangeParaPeriodicidade(periodicidade, ancora);
+  const invalido = !range.data_inicio || !range.data_fim || range.data_fim < range.data_inicio;
+
+  return {
+    periodicidade, setPeriodicidade, personalizado,
+    dataInicioManual, setDataInicioManual, dataFimManual, setDataFimManual,
+    inicioDia, setInicioDia, inicioMes, setInicioMes,
+    range, invalido,
+  };
+}
+
+function CamposPeriodo({ periodo }: { periodo: ReturnType<typeof usePeriodoMeta> }) {
+  const {
+    periodicidade, setPeriodicidade, personalizado, dataInicioManual, setDataInicioManual,
+    dataFimManual, setDataFimManual, inicioDia, setInicioDia, inicioMes, setInicioMes, range, invalido,
+  } = periodo;
+  return (
+    <>
+      <div>
+        <label className="field-label">Periodicidade</label>
+        <select className="field" value={periodicidade} onChange={(e) => setPeriodicidade(e.target.value as Periodicidade)}>
+          {(['semanal', 'mensal', 'trimestral', 'personalizado'] as const).map((p) => (
+            <option key={p} value={p}>{LABEL_PERIODICIDADE[p]}</option>
+          ))}
+        </select>
+      </div>
+
+      {personalizado ? (
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="field-label">Data início</label>
+            <input type="date" className="field" value={dataInicioManual} onChange={(e) => setDataInicioManual(e.target.value)} required />
+          </div>
+          <div>
+            <label className="field-label">Data fim</label>
+            <input type="date" className="field" value={dataFimManual} min={dataInicioManual || undefined} onChange={(e) => setDataFimManual(e.target.value)} required />
+          </div>
+        </div>
+      ) : (
+        <div>
+          {periodicidade === 'semanal' ? (
+            <>
+              <label className="field-label">Semana que contém o dia</label>
+              <input type="date" className="field sm:w-44" value={inicioDia} onChange={(e) => setInicioDia(e.target.value)} required />
+            </>
+          ) : (
+            <>
+              <label className="field-label">{periodicidade === 'mensal' ? 'Mês de início' : 'Mês dentro do trimestre'}</label>
+              <input type="month" className="field sm:w-44" value={inicioMes} onChange={(e) => setInicioMes(e.target.value)} required />
+            </>
+          )}
+        </div>
+      )}
+      <div className={`text-[11.5px] ${invalido ? 'text-bad' : 'text-ink-muted'}`}>
+        {invalido
+          ? 'A data fim precisa ser igual ou posterior à data início.'
+          : `Período da meta: ${fmtData(range.data_inicio)} a ${fmtData(range.data_fim)}`}
+      </div>
+    </>
+  );
+}
+
+function EditarMetaForm({ meta, onFechar }: { meta: Meta; onFechar: () => void }) {
+  const atualizarDadosMeta = useDataStore((s) => s.atualizarDadosMeta);
+  const notificar = useToastStore((s) => s.notificar);
+  const [nome, setNome] = useState(meta.nome);
+  const periodo = usePeriodoMeta(meta);
+  const [salvando, setSalvando] = useState(false);
+  // Ref, não state: evita duplo clique síncrono barrando na mesma closure.
+  const salvandoRef = useRef(false);
+
+  const onSalvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (salvandoRef.current || periodo.invalido || !nome.trim()) return;
+    salvandoRef.current = true;
+    setSalvando(true);
+    try {
+      await atualizarDadosMeta(meta.id, { nome: nome.trim(), periodicidade: periodo.periodicidade, ...periodo.range });
+      notificar('Meta atualizada.');
+      onFechar();
+    } catch {
+      notificar('Não foi possível atualizar a meta. Verifique sua conexão e tente novamente.', 'bad');
+    } finally {
+      salvandoRef.current = false;
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <form onSubmit={onSalvar} className="flex flex-col gap-4">
+      <div>
+        <label className="field-label">Nome da meta</label>
+        <input className="field" value={nome} onChange={(e) => setNome(e.target.value)} required />
+      </div>
+      <CamposPeriodo periodo={periodo} />
+      <div className="text-[11px] text-ink-muted">
+        O valor e a métrica da meta não mudam; o progresso é recalculado para o novo período.
+      </div>
+      <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <Button type="button" variant="ghost" onClick={onFechar}>Cancelar</Button>
+        <Button type="submit" disabled={salvando || periodo.invalido}>{salvando ? 'Salvando…' : 'Salvar'}</Button>
+      </div>
+    </form>
+  );
+}
+
 function NovaMetaForm({ onFechar }: { onFechar: () => void }) {
   const criarMeta = useDataStore((s) => s.criarMeta);
   const atualizarMeta = useDataStore((s) => s.atualizarMeta);
@@ -67,35 +191,30 @@ function NovaMetaForm({ onFechar }: { onFechar: () => void }) {
   const [nome, setNome] = useState('');
   const [metrica, setMetrica] = useState<MetricaMeta>('faturamento');
   const [vendedorId, setVendedorId] = useState(vendedoresAtivos[0]?.id ?? '');
-  const [periodicidade, setPeriodicidade] = useState<Periodicidade>('semanal');
   const [valorAlvo, setValorAlvo] = useState('');
-  const [dataInicioManual, setDataInicioManual] = useState(HOJE);
-  const [dataFimManual, setDataFimManual] = useState(HOJE);
+  const periodo = usePeriodoMeta();
   const [salvando, setSalvando] = useState(false);
   // Ref, não state: evita duplo clique síncrono barrando na mesma closure.
   const salvandoRef = useRef(false);
 
   const precisaVendedor = metrica !== 'faturamento';
 
+  const valorNumero = Number(valorAlvo);
+
   const onCriar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (salvandoRef.current || (precisaVendedor && !vendedorId)) return;
+    if (salvandoRef.current || (precisaVendedor && !vendedorId) || periodo.invalido || !(valorNumero > 0)) return;
     salvandoRef.current = true;
     setSalvando(true);
     try {
-      const range =
-        periodicidade === 'personalizado'
-          ? { data_inicio: dataInicioManual, data_fim: dataFimManual }
-          : rangeParaPeriodicidade(periodicidade, HOJE);
       const nova = await criarMeta({
         nome: nome.trim(),
-        periodicidade,
-        ...range,
+        periodicidade: periodo.periodicidade,
+        ...periodo.range,
         metrica,
         vendedor_id: precisaVendedor ? vendedorId : null,
       });
-      const valor = Number(valorAlvo) || 0;
-      if (valor > 0) await atualizarMeta(nova.id, valor);
+      await atualizarMeta(nova.id, valorNumero);
       notificar('Meta criada.');
       onFechar();
     } catch {
@@ -143,34 +262,7 @@ function NovaMetaForm({ onFechar }: { onFechar: () => void }) {
         )
       )}
 
-      <div>
-        <label className="field-label">Periodicidade</label>
-        <select className="field" value={periodicidade} onChange={(e) => setPeriodicidade(e.target.value as Periodicidade)}>
-          {(['semanal', 'mensal', 'trimestral', 'personalizado'] as const).map((p) => (
-            <option key={p} value={p}>{LABEL_PERIODICIDADE[p]}</option>
-          ))}
-        </select>
-      </div>
-
-      {periodicidade === 'personalizado' ? (
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="field-label">Data início</label>
-            <input type="date" className="field" value={dataInicioManual} onChange={(e) => setDataInicioManual(e.target.value)} required />
-          </div>
-          <div>
-            <label className="field-label">Data fim</label>
-            <input type="date" className="field" value={dataFimManual} onChange={(e) => setDataFimManual(e.target.value)} required />
-          </div>
-        </div>
-      ) : (
-        <div className="text-[11.5px] text-ink-muted">
-          Janela calculada automaticamente: {(() => {
-            const r = rangeParaPeriodicidade(periodicidade, HOJE);
-            return `${fmtData(r.data_inicio)} a ${fmtData(r.data_fim)}`;
-          })()}
-        </div>
-      )}
+      <CamposPeriodo periodo={periodo} />
 
       <div>
         <label className="field-label">
@@ -183,8 +275,10 @@ function NovaMetaForm({ onFechar }: { onFechar: () => void }) {
         <input
           type="number"
           className="field sm:w-44"
-          min={0}
-          step={metricaEmReais(metrica) ? 100 : 1}
+          min={metricaEmReais(metrica) ? 0.01 : 1}
+          step={metricaEmReais(metrica) ? 'any' : 1}
+          inputMode={metricaEmReais(metrica) ? 'decimal' : 'numeric'}
+          required
           value={valorAlvo}
           onChange={(e) => setValorAlvo(e.target.value)}
         />
@@ -192,7 +286,7 @@ function NovaMetaForm({ onFechar }: { onFechar: () => void }) {
 
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button type="button" variant="ghost" onClick={onFechar}>Cancelar</Button>
-        <Button type="submit" disabled={salvando || (precisaVendedor && !vendedorId)}>{salvando ? 'Salvando…' : 'Criar Meta'}</Button>
+        <Button type="submit" disabled={salvando || (precisaVendedor && !vendedorId) || periodo.invalido}>{salvando ? 'Salvando…' : 'Criar Meta'}</Button>
       </div>
     </form>
   );
@@ -233,6 +327,7 @@ function MetaCard({
   const salvandoValorRef = useRef(false);
   const [editandoDimensao, setEditandoDimensao] = useState(false);
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
+  const [editandoPeriodo, setEditandoPeriodo] = useState(false);
   const [removendo, setRemovendo] = useState(false);
 
   const { atingido, pct } = useMemo(
@@ -277,6 +372,9 @@ function MetaCard({
               Tornar principal
             </Button>
           )}
+          <Button variant="secondary" size="sm" onClick={() => setEditandoPeriodo(true)} aria-label={`Editar ${meta.nome}`}>
+            Editar
+          </Button>
           <button
             type="button"
             aria-label={`Remover ${meta.nome}`}
@@ -287,6 +385,10 @@ function MetaCard({
           </button>
         </div>
       </div>
+
+      <Modal aberto={editandoPeriodo} titulo="Editar meta" onFechar={() => setEditandoPeriodo(false)}>
+        {editandoPeriodo && <EditarMetaForm meta={meta} onFechar={() => setEditandoPeriodo(false)} />}
+      </Modal>
 
       <ConfirmModal
         aberto={confirmandoRemocao}
@@ -333,7 +435,7 @@ function MetaCard({
               className="field sm:w-40"
               value={valorInput}
               min={0}
-              step={emReais ? 100 : 1}
+              step={emReais ? 'any' : 1}
               onChange={(e) => setValorInput(e.target.value)}
             />
           </div>
@@ -370,7 +472,7 @@ function MetaCard({
                   className="field sm:w-44"
                   value={valorInput}
                   min={0}
-                  step={100}
+                  step="any"
                   onChange={(e) => setValorInput(e.target.value)}
                 />
               </div>
@@ -472,7 +574,7 @@ function MetasPorProduto({
                   <input
                     type="number"
                     min={0}
-                    step={100}
+                    step="any"
                     className="field !w-32"
                     value={inputs[p.id] ?? ''}
                     onChange={(e) => setInputs((s) => ({ ...s, [p.id]: e.target.value }))}
@@ -579,7 +681,7 @@ function MetasPorVendedor({
                   <input
                     type="number"
                     min={0}
-                    step={100}
+                    step="any"
                     className="field !w-32"
                     value={inputs[v.id] ?? ''}
                     onChange={(e) => setInputs((s) => ({ ...s, [v.id]: e.target.value }))}

@@ -25,7 +25,9 @@ export function DashboardAdmin() {
   const irPara = useUiStore((s) => s.irPara);
   const periodo = useMemo(() => rangeDoMes(periodoMes), [periodoMes]);
 
-  const metaPrincipal = metas.find((m) => m.principal) ?? null;
+  // Só meta de faturamento alimenta o "% vs Meta" (em R$); defesa contra dado antigo com
+  // uma meta de visitas/prospecção marcada como principal.
+  const metaPrincipal = metas.find((m) => m.principal && m.metrica === 'faturamento') ?? null;
   const valorAlvo = metaPrincipal?.valor_alvo ?? 0;
 
   // Tudo abaixo agrega SÓ as vendas do mês selecionado no Header — sem esse

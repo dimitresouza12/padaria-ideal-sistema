@@ -106,3 +106,6 @@ export const rotuloMesExtenso = (anoMes: string): string => {
   const [ano, mes] = anoMes.split('-').map(Number);
   return `${NOMES_MES[mes - 1]} de ${ano}`;
 };
+
+/** Data de hoje (YYYY-MM-DD) — mesma convenção de `diasDesde`; os indicadores de cliente recebem isto como referência. */
+export const hojeISO = (): string => toISO(new Date());

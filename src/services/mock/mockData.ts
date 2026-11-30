@@ -827,10 +827,10 @@ export const mockApi = {
     persist();
     return delay(meta);
   },
-  /** Edita nome/janela/valor (dimensão 'geral') de uma meta existente. */
+  /** Edita nome/periodicidade/janela/valor (dimensão 'geral') de uma meta existente. */
   async atualizarMeta(
     id: string,
-    input: Partial<Pick<Meta, 'nome' | 'data_inicio' | 'data_fim' | 'valor_alvo'>>,
+    input: Partial<Pick<Meta, 'nome' | 'periodicidade' | 'data_inicio' | 'data_fim' | 'valor_alvo'>>,
   ): Promise<Meta> {
     const meta = db.metas.find((m) => m.id === id);
     if (!meta) throw new Error('Meta não encontrada');
@@ -844,10 +844,13 @@ export const mockApi = {
     if (!meta) throw new Error('Meta não encontrada');
     db.metas = db.metas.filter((m) => m.id !== id);
     db.metasProdutos = db.metasProdutos.filter((mp) => mp.meta_id !== id);
-    // Se a removida era a principal, promove outra restante (a mais recente).
-    if (meta.principal && db.metas.length > 0) {
-      const maisRecente = [...db.metas].sort((a, b) => b.data_inicio.localeCompare(a.data_inicio))[0];
-      maisRecente.principal = true;
+    // Se a removida era a principal, promove outra meta DE FATURAMENTO (a mais recente);
+    // sem nenhuma restante, não promove nada (mesma regra do supabaseApi).
+    if (meta.principal) {
+      const maisRecente = db.metas
+        .filter((m) => m.metrica === 'faturamento')
+        .sort((a, b) => b.data_inicio.localeCompare(a.data_inicio))[0];
+      if (maisRecente) maisRecente.principal = true;
     }
     persist();
     return delay(undefined);
